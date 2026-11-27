@@ -25,8 +25,8 @@ if ~exist(outputDir, 'dir')
 end
 
 fprintf('=========================================================================\n');
-fprintf('  MO PHONG CHU DE 4: DIEU KHIEN ROBOT DI DONG TRONG MOI TRUONG CO NHIEU\n');
-fprintf('  PHUONG PHAP DE XUAT: EXTENDED KALMAN FILTER (EKF) + PID CONTROLLER\n');
+fprintf('  TOPIC 4 SIMULATION: MOBILE ROBOT CONTROL IN NOISY ENVIRONMENTS\n');
+fprintf('  PROPOSED METHOD: EXTENDED KALMAN FILTER (EKF) + PID CONTROLLER\n');
 fprintf('=========================================================================\n\n');
 
 %% 1. CAU HINH THONG SO ROBOT VI SAI 2 BANH (KHONG SAI SO MO HINH HINH HOC)
@@ -71,25 +71,25 @@ ref = generate_reference_trajectory(simParams.t, A_x, A_y, omega_0);
 %% 4. CHAY MO PHONG KICH BAN 1: QUY DAO SO 8 DUOI 4 LOAI NHIEU DONG THOI
 models     = {'PID_Raw', 'EKF_P', 'KF_PID', 'EKF_PID'};
 modelNames = {
-    '1. Chi co PID (Raw Sensor)', ...
-    '2. Chi co EKF (EKF + P)', ...
+    '1. PID Only (Raw Sensor)', ...
+    '2. EKF Only (EKF + P)', ...
     '3. Standard KF + PID', ...
-    '4. Extended KF + PID (De xuat)'
+    '4. Extended KF + PID (Proposed)'
 };
 
 results = struct();
 for m = 1:length(models)
     mType = models{m};
-    fprintf(' -> Dang chay mo phong [%s]...\n', modelNames{m});
+    fprintf(' -> Running simulation [%s]...\n', modelNames{m});
     results.(mType) = simulate_closed_loop(simParams, robot, noiseParams, noiseSeq, ref, mType);
 end
 
 %% 5. IN BANG TONG HOP 6 CHI SO DANH GIA DINH LUONG & XUAT FILE CSV
 fprintf('\n========================================================================================================\n');
-fprintf('  BANG TONG HOP KET QUA DANH GIA (SCENARIO 1: QUY DAO SO 8 DUOI 4 LOAI NHIEU & TRUOT BANH)\n');
+fprintf('  QUANTITATIVE EVALUATION SUMMARY (SCENARIO 1: FIGURE-8 TRAJECTORY UNDER 4 NOISE SOURCES & WHEEL SLIP)\n');
 fprintf('========================================================================================================\n');
 fprintf('%-32s | %-9s | %-9s | %-9s | %-10s | %-9s | %-9s\n', ...
-    'Mo hinh Dieu khien & Loc nhieu', 'RMSE_p(m)', 'MAE_p(m)', 'Max_p(m)', 'RMSE_th(d)', 'IAE_p(ms)', 'TV_w(r/s)');
+    'Control & Filtering Model', 'RMSE_p(m)', 'MAE_p(m)', 'Max_p(m)', 'RMSE_th(d)', 'IAE_p(ms)', 'TV_w(r/s2)');
 fprintf('--------------------------------------------------------------------------------------------------------\n');
 
 metricsMatrix = zeros(length(models), 6);
@@ -111,22 +111,22 @@ T_metrics = array2table(metricsMatrix, ...
 writetable(T_metrics, fullfile(outputDir, 'simulation_metrics_table.csv'), 'WriteRowNames', true);
 
 %% 6. CHAY KICH BAN 2: BAM DUONG THANG (RVC3 CH.3) CO TRUOT BANH NGANG & NHIEU
-fprintf(' -> Dang chay Kich ban 2: Bam duong thang (RVC3 Ch.3) khi co truot banh ngang lien tuc...\n');
+fprintf(' -> Running Scenario 2: Line following (RVC3 Ch.3) under continuous lateral wheel slip...\n');
 lineRes = simulate_rvc3_line_following(simParams, robot, noiseParams);
 
 %% 7. CHAY KICH BAN 3: PHAN TICH DO NHAY (SENSITIVITY ANALYSIS 50% -> 200% NHIEU)
-fprintf(' -> Dang chay Kich ban 3: Phan tich do nhay khi cuong do nhieu & truot banh tang tu 50%% den 200%%...\n');
+fprintf(' -> Running Scenario 3: Sensitivity analysis across 50%% to 200%% noise & slip intensity...\n');
 sensRes = run_sensitivity_analysis(simParams, robot, noiseParams, noiseSeq, ref, models);
 
 %% 8. VE VA HIEN THI 5 CUA SO DO THI + LUU ANH 300 DPI
-fprintf(' -> Dang ve do thi hien thi tren man hinh MATLAB va xuat file PNG (300 DPI)...\n');
+fprintf(' -> Plotting figures and exporting 300 DPI PNG files...\n');
 plot_all_results(simParams, ref, results, models, modelNames, lineRes, sensRes, outputDir);
 
 %% 9. MO PHONG CHUYEN DONG XE 2D TRUC QUAN (LIVE 2D ROBOT ANIMATION)
-fprintf(' -> Dang mo cua so hoat anh 2D Robot AGV (Fig 6)...\n');
+fprintf(' -> Opening 2D AGV Robot Animation window (Fig 6)...\n');
 animate_robot_motion(simParams, ref, results, modelNames);
 
-fprintf('\nHOAN TAT! Toan bo ket qua va hinh anh da duoc luu tai: %s\n', outputDir);
+fprintf('\nCOMPLETED! All results and figures have been saved to: %s\n', outputDir);
 
 %% ========================================================================
 %  CAC HAM CON MO PHONG, BO LOC KALMAN (KF / EKF) & DIEU KHIEN PID
@@ -568,7 +568,7 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     % ---------------------------------------------------------------------
     % HINH 1: QUY DAO CHUYEN DONG 2D TREN MAT PHANG XY (FIGURE-8 TRAJECTORY)
     % ---------------------------------------------------------------------
-    fig1 = figure('Name', 'Fig 1: Quy dao Figure-8 duoi 4 loai nhieu & truot banh', 'NumberTitle', 'off', ...
+    fig1 = figure('Name', 'Fig 1: Figure-8 Trajectory under 4 Noise Sources & Wheel Slip', 'NumberTitle', 'off', ...
                   'Color', 'w', 'Position', [50, 70, 1060, 620], 'Visible', 'on');
     tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
     
@@ -576,18 +576,18 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     hold on; grid on; box on;
     idx_slip1 = (t >= 9.0) & (t <= 15.0);
     plot(ref.x(idx_slip1), ref.y(idx_slip1), '-', 'Color', [1.0, 0.86, 0.45], 'LineWidth', 12, ...
-        'DisplayName', 'Vung san tron truot (Wheel Slip Zone)');
-    plot(ref.x, ref.y, 'k:', 'LineWidth', 2.0, 'DisplayName', 'Quy dao tham chieu (Reference)');
+        'DisplayName', 'Slippery Floor Zone (Wheel Slip Zone)');
+    plot(ref.x, ref.y, 'k:', 'LineWidth', 2.0, 'DisplayName', 'Reference Trajectory');
     
     for m = 1:length(models)
         res = results.(models{m});
         plot(res.x_true(1, :), res.x_true(2, :), lineStyles{m}, ...
             'Color', colors{m}, 'LineWidth', lineWidths(m), 'DisplayName', modelNames{m});
     end
-    plot(ref.x(1), ref.y(1), 'kp', 'MarkerSize', 12, 'MarkerFaceColor', 'y', 'DisplayName', 'Diem bat dau tham chieu');
-    xlabel('Toa do X [m]', 'FontWeight', 'bold');
-    ylabel('Toa do Y [m]', 'FontWeight', 'bold');
-    title('(a) So sanh quy dao 4 mo hinh duoi nhieu & truot banh', 'FontSize', 11, 'FontWeight', 'bold');
+    plot(ref.x(1), ref.y(1), 'kp', 'MarkerSize', 12, 'MarkerFaceColor', 'y', 'DisplayName', 'Reference Start Point');
+    xlabel('X Coordinate [m]', 'FontWeight', 'bold');
+    ylabel('Y Coordinate [m]', 'FontWeight', 'bold');
+    title('(a) Trajectory Comparison of 4 Models under Noise & Slip', 'FontSize', 11, 'FontWeight', 'bold');
     legend('Location', 'southoutside', 'NumColumns', 2, 'FontSize', 8.5);
     axis equal; xlim([-4.3, 4.3]); ylim([-2.8, 2.8]);
     
@@ -597,15 +597,15 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     plot(ref.x, ref.y, 'k:', 'LineWidth', 2.2, 'DisplayName', 'Reference');
     resEKF = results.EKF_PID;
     scatter(resEKF.z_meas(1, 1:3:end), resEKF.z_meas(2, 1:3:end), 14, [0.65 0.65 0.65], 'filled', ...
-        'MarkerFaceAlpha', 0.5, 'DisplayName', 'Cam bien nhieu + Gai dot bien (Raw)');
+        'MarkerFaceAlpha', 0.5, 'DisplayName', 'Noisy Sensor + Outlier Spikes (Raw)');
     for m = 1:length(models)
         res = results.(models{m});
         plot(res.x_true(1, :), res.x_true(2, :), lineStyles{m}, ...
             'Color', colors{m}, 'LineWidth', lineWidths(m)+0.2, 'DisplayName', modelNames{m});
     end
-    xlabel('Toa do X [m]', 'FontWeight', 'bold');
-    ylabel('Toa do Y [m]', 'FontWeight', 'bold');
-    title('(b) Phong to khuc cua co truot banh & nhieu gai dot bien', 'FontSize', 11, 'FontWeight', 'bold');
+    xlabel('X Coordinate [m]', 'FontWeight', 'bold');
+    ylabel('Y Coordinate [m]', 'FontWeight', 'bold');
+    title('(b) Zoom-in on Sharp Turn with Wheel Slip & Outlier Spikes', 'FontSize', 11, 'FontWeight', 'bold');
     legend('Location', 'southoutside', 'NumColumns', 2, 'FontSize', 8.5);
     xlim([1.2, 3.9]); ylim([-2.6, 0.8]);
     
@@ -614,23 +614,23 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     % ---------------------------------------------------------------------
     % HINH 2: ĐÁP ỨNG SAI SỐ BÁM THEO THỜI GIAN (TRACKING ERRORS)
     % ---------------------------------------------------------------------
-    fig2 = figure('Name', 'Fig 2: Dap ung sai so bam theo thoi gian', 'NumberTitle', 'off', ...
+    fig2 = figure('Name', 'Fig 2: Time-Domain Tracking Error Responses', 'NumberTitle', 'off', ...
                   'Color', 'w', 'Position', [80, 50, 1060, 720], 'Visible', 'on');
     tiledlayout(3, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
     
     nexttile;
     hold on; grid on; box on;
-    xline(7.0,  ':m', 'Gai nhieu #1', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
-    xline(12.0, '--k', 'Vung truot banh #1', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
-    xline(16.0, ':m', 'Gai nhieu #2', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
-    xline(24.0, ':m', 'Gai nhieu #3', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
-    xline(28.0, '--k', 'Vung truot banh #2', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
+    xline(7.0,  ':m', 'Outlier Spike #1', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
+    xline(12.0, '--k', 'Wheel Slip Zone #1', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
+    xline(16.0, ':m', 'Outlier Spike #2', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
+    xline(24.0, ':m', 'Outlier Spike #3', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
+    xline(28.0, '--k', 'Wheel Slip Zone #2', 'LabelVerticalAlignment', 'top', 'FontSize', 8, 'HandleVisibility', 'off');
     for m = 1:length(models)
         res = results.(models{m});
         plot(t, res.pos_err, lineStyles{m}, 'Color', colors{m}, 'LineWidth', lineWidths(m), 'DisplayName', modelNames{m});
     end
-    ylabel('Sai so vi tri ||e_p|| [m]', 'FontWeight', 'bold');
-    title('(a) Sai so khoang cach Euclid ||e_p(t)|| = \surd(e_x^2 + e_y^2)', 'FontWeight', 'bold');
+    ylabel('Position Error ||e_p|| [m]', 'FontWeight', 'bold');
+    title('(a) Euclidean Position Tracking Error ||e_p(t)|| = \surd(e_x^2 + e_y^2)', 'FontWeight', 'bold');
     legend('Location', 'northeast', 'NumColumns', 2, 'FontSize', 8.5);
     ylim([0, 0.65]);
     
@@ -640,8 +640,8 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
         res = results.(models{m});
         plot(t, res.e_body(2, :), lineStyles{m}, 'Color', colors{m}, 'LineWidth', lineWidths(m));
     end
-    ylabel('Sai so ngang e_y [m]', 'FontWeight', 'bold');
-    title('(b) Sai so lech ngang trong he toa do Robot e_y(t) (Cross-track Error)', 'FontWeight', 'bold');
+    ylabel('Cross-track Error e_y [m]', 'FontWeight', 'bold');
+    title('(b) Body-Frame Lateral Deviation e_y(t) (Cross-track Error)', 'FontWeight', 'bold');
     ylim([-0.50, 0.50]);
     
     nexttile;
@@ -650,9 +650,9 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
         res = results.(models{m});
         plot(t, rad2deg(res.e_body(3, :)), lineStyles{m}, 'Color', colors{m}, 'LineWidth', lineWidths(m));
     end
-    xlabel('Thoi gian t [s]', 'FontWeight', 'bold');
-    ylabel('Sai so goc e_\theta [deg]', 'FontWeight', 'bold');
-    title('(c) Sai so goc huong e_\theta(t) [do]', 'FontWeight', 'bold');
+    xlabel('Time t [s]', 'FontWeight', 'bold');
+    ylabel('Heading Error e_\theta [deg]', 'FontWeight', 'bold');
+    title('(c) Heading Angle Tracking Error e_\theta(t) [deg]', 'FontWeight', 'bold');
     ylim([-30, 30]);
     
     exportgraphics(fig2, fullfile(outputDir, 'fig2_tracking_errors.png'), 'Resolution', 300);
@@ -660,7 +660,7 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     % ---------------------------------------------------------------------
     % HINH 3: TÍN HIỆU ĐIỀU KHIỂN & SO SÁNH BỘ LỌC (RAW vs ODOMETRY DRIFT vs KF vs EKF)
     % ---------------------------------------------------------------------
-    fig3 = figure('Name', 'Fig 3: Tin hieu dieu khien & So sanh uoc luong KF vs EKF', 'NumberTitle', 'off', ...
+    fig3 = figure('Name', 'Fig 3: Control Inputs & Filter Estimation Comparison (KF vs EKF)', 'NumberTitle', 'off', ...
                   'Color', 'w', 'Position', [110, 40, 1060, 720], 'Visible', 'on');
     tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
     
@@ -672,8 +672,8 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
         res = results.(models{m});
         plot(t, res.u_cmd(1, :), lineStyles{m}, 'Color', colors{m}, 'LineWidth', 1.4, 'DisplayName', modelNames{m});
     end
-    ylabel('Van toc dai v [m/s]', 'FontWeight', 'bold');
-    title('(a) Tin hieu dieu khien van toc dai v(t)', 'FontWeight', 'bold');
+    ylabel('Linear Velocity v [m/s]', 'FontWeight', 'bold');
+    title('(a) Linear Velocity Control Signal v(t)', 'FontWeight', 'bold');
     legend('Location', 'southwest', 'FontSize', 8);
     
     % (b) Van toc goc w_cmd
@@ -684,8 +684,8 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
         res = results.(models{m});
         plot(t, res.u_cmd(2, :), lineStyles{m}, 'Color', colors{m}, 'LineWidth', 1.4, 'DisplayName', modelNames{m});
     end
-    ylabel('Van toc goc \omega [rad/s]', 'FontWeight', 'bold');
-    title('(b) Van toc goc \omega(t) (Chi co PID bi giat manh do nhieu & gai)', 'FontWeight', 'bold');
+    ylabel('Angular Velocity \omega [rad/s]', 'FontWeight', 'bold');
+    title('(b) Angular Velocity \omega(t) (PID Only suffers severe chattering)', 'FontWeight', 'bold');
     legend('Location', 'southwest', 'FontSize', 8);
     
     % (c) So sanh sai so uoc luong: Cam bien tho vs Standard KF vs EKF
@@ -697,14 +697,14 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     kf_err  = hypot(resKF.x_est(1,:)   - resKF.x_true(1,:),  resKF.x_est(2,:)   - resKF.x_true(2,:));
     ekf_err = hypot(resEKF.x_est(1,:)  - resEKF.x_true(1,:), resEKF.x_est(2,:)  - resEKF.x_true(2,:));
     plot(t, raw_err, '-', 'Color', [0.75, 0.75, 0.75], 'LineWidth', 1.0, ...
-        'DisplayName', sprintf('Cam bien tho + Gai (RMSE = %.3fm)', rms(raw_err)));
+        'DisplayName', sprintf('Raw Sensor + Spikes (RMSE = %.3fm)', rms(raw_err)));
     plot(t, kf_err, '-.', 'Color', colors{3}, 'LineWidth', 1.6, ...
-        'DisplayName', sprintf('Standard KF uoc luong (RMSE = %.3fm)', rms(kf_err)));
+        'DisplayName', sprintf('Standard KF Estimate (RMSE = %.3fm)', rms(kf_err)));
     plot(t, ekf_err, '-', 'Color', colors{4}, 'LineWidth', 2.0, ...
-        'DisplayName', sprintf('Extended KF uoc luong (RMSE = %.3fm)', rms(ekf_err)));
-    xlabel('Thoi gian t [s]', 'FontWeight', 'bold');
-    ylabel('Sai so uoc luong vi tri [m]', 'FontWeight', 'bold');
-    title('(c) Hieu qua loc nhieu & chong gai dot bien: Standard KF vs. EKF', 'FontWeight', 'bold');
+        'DisplayName', sprintf('Extended KF Estimate (RMSE = %.3fm)', rms(ekf_err)));
+    xlabel('Time t [s]', 'FontWeight', 'bold');
+    ylabel('Position Estimation Error [m]', 'FontWeight', 'bold');
+    title('(c) Noise Filtering & Outlier Rejection: Standard KF vs. EKF', 'FontWeight', 'bold');
     legend('Location', 'northeast', 'FontSize', 8);
     ylim([0, 0.45]);
     
@@ -713,16 +713,16 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     hold on; grid on; box on;
     odom_drift = hypot(resEKF.x_odom(1,:) - resEKF.x_true(1,:), resEKF.x_odom(2,:) - resEKF.x_true(2,:));
     yyaxis left
-    plot(t, resEKF.slip_log(1, :), 'r--', 'LineWidth', 1.6, 'DisplayName', 'Truot doc d_v(t) [m/s]');
-    plot(t, resEKF.slip_log(2, :), 'b-.', 'LineWidth', 1.6, 'DisplayName', 'Truot ngang v_{y,slip}(t) [m/s]');
-    ylabel('Van toc truot banh [m/s]', 'FontWeight', 'bold');
+    plot(t, resEKF.slip_log(1, :), 'r--', 'LineWidth', 1.6, 'DisplayName', 'Longitudinal Slip d_v(t) [m/s]');
+    plot(t, resEKF.slip_log(2, :), 'b-.', 'LineWidth', 1.6, 'DisplayName', 'Lateral Slip v_{y,slip}(t) [m/s]');
+    ylabel('Wheel Slip Velocity [m/s]', 'FontWeight', 'bold');
     ylim([-0.55, 0.35]);
     yyaxis right
     plot(t, odom_drift, '-', 'Color', [0.55, 0.20, 0.70], 'LineWidth', 2.0, ...
-        'DisplayName', 'Do troi Encoder Odometry [m]');
-    ylabel('Sai so troi Odometry tich luy [m]', 'FontWeight', 'bold');
-    xlabel('Thoi gian t [s]', 'FontWeight', 'bold');
-    title('(d) Nhiễu trượt bánh & Sự trôi Odometry nếu không có EKF', 'FontWeight', 'bold');
+        'DisplayName', 'Encoder Odometry Drift [m]');
+    ylabel('Cumulative Odometry Drift Error [m]', 'FontWeight', 'bold');
+    xlabel('Time t [s]', 'FontWeight', 'bold');
+    title('(d) Wheel Slip Disturbances & Odometry Drift without EKF', 'FontWeight', 'bold');
     legend('Location', 'northwest', 'FontSize', 8);
     
     exportgraphics(fig3, fullfile(outputDir, 'fig3_control_inputs_and_slip.png'), 'Resolution', 300);
@@ -730,7 +730,7 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     % ---------------------------------------------------------------------
     % HINH 4: KỊCH BẢN 2 - BÁM ĐƯỜNG THẲNG RVC3 CHƯƠNG 3 DƯỚI TRƯỢT BÁNH NGANG
     % ---------------------------------------------------------------------
-    fig4 = figure('Name', 'Fig 4: Bam duong thang RVC3 Ch.3 khi co truot ngang', 'NumberTitle', 'off', ...
+    fig4 = figure('Name', 'Fig 4: Line Following (RVC3 Ch.3) under Lateral Wheel Slip', 'NumberTitle', 'off', ...
                   'Color', 'w', 'Position', [140, 90, 1060, 480], 'Visible', 'on');
     tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
     
@@ -738,21 +738,21 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     hold on; grid on; box on;
     x_line = linspace(0, 22, 100);
     y_line = (-lineRes.L_line(1)*x_line - lineRes.L_line(3)) / lineRes.L_line(2);
-    plot(x_line, y_line, 'k:', 'LineWidth', 2.2, 'DisplayName', 'Duong thang tham chieu: x - 2y + 4 = 0');
+    plot(x_line, y_line, 'k:', 'LineWidth', 2.2, 'DisplayName', 'Reference Line: x - 2y + 4 = 0');
     for m = 1:length(models)
         mName = models{m};
         plot(lineRes.(mName).x(1,:), lineRes.(mName).x(2,:), lineStyles{m}, ...
             'Color', colors{m}, 'LineWidth', lineWidths(m), 'DisplayName', modelNames{m});
     end
-    xlabel('Toa do X [m]', 'FontWeight', 'bold');
-    ylabel('Toa do Y [m]', 'FontWeight', 'bold');
-    title('(a) Quy dao bam duong thang (RVC3 Sect. 3.1.4) khi co truot ngang', 'FontWeight', 'bold');
+    xlabel('X Coordinate [m]', 'FontWeight', 'bold');
+    ylabel('Y Coordinate [m]', 'FontWeight', 'bold');
+    title('(a) Line-Following Trajectory (RVC3 Sect. 3.1.4) under Lateral Slip', 'FontWeight', 'bold');
     legend('Location', 'northwest', 'FontSize', 8.5);
     xlim([0, 21]); ylim([0, 13]);
     
     nexttile;
     hold on; grid on; box on;
-    xline(8.0, '--k', 'Bat dau truot ngang v_{y,slip} = -0.14 m/s', ...
+    xline(8.0, '--k', 'Lateral Slip Starts v_{y,slip} = -0.14 m/s', ...
         'LabelVerticalAlignment', 'bottom', 'FontSize', 8.5, 'HandleVisibility', 'off');
     yline(0.0, 'k:', 'HandleVisibility', 'off');
     for m = 1:length(models)
@@ -760,9 +760,9 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
         plot(lineRes.(mName).t, lineRes.(mName).d, lineStyles{m}, ...
             'Color', colors{m}, 'LineWidth', lineWidths(m), 'DisplayName', modelNames{m});
     end
-    xlabel('Thoi gian t [s]', 'FontWeight', 'bold');
-    ylabel('Khoang cach lech duong thang d(t) [m]', 'FontWeight', 'bold');
-    title('(b) Chi co EKF (thieu I) bi lech tinh; EKF + PID triet tieu ve 0', 'FontWeight', 'bold');
+    xlabel('Time t [s]', 'FontWeight', 'bold');
+    ylabel('Line Distance Error d(t) [m]', 'FontWeight', 'bold');
+    title('(b) EKF Only (no I) has Static Offset; EKF + PID Eliminates Error to 0', 'FontWeight', 'bold');
     legend('Location', 'northeast', 'FontSize', 8.5);
     
     exportgraphics(fig4, fullfile(outputDir, 'fig4_lane_change_rvc3.png'), 'Resolution', 300);
@@ -770,7 +770,7 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     % ---------------------------------------------------------------------
     % HINH 5: BIỂU ĐỒ CỘT ĐỐI SÁNH CHỈ SỐ & PHÂN TÍCH ĐỘ NHẠY (SENSITIVITY)
     % ---------------------------------------------------------------------
-    fig5 = figure('Name', 'Fig 5: So sanh dinh luong RMSE/MAE/Max & Do nhay Robustness', 'NumberTitle', 'off', ...
+    fig5 = figure('Name', 'Fig 5: Quantitative Metrics & Robustness Sensitivity Analysis', 'NumberTitle', 'off', ...
                   'Color', 'w', 'Position', [170, 110, 1060, 460], 'Visible', 'on');
     tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
     
@@ -782,15 +782,15 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
     max_vals  = [results.PID_Raw.metrics.Max_pos,  results.EKF_P.metrics.Max_pos, ...
                  results.KF_PID.metrics.Max_pos,   results.EKF_PID.metrics.Max_pos];
     
-    cats = categorical({'1. Chi PID', '2. Chi EKF', '3. KF + PID', '4. EKF + PID'}, ...
-                       {'1. Chi PID', '2. Chi EKF', '3. KF + PID', '4. EKF + PID'});
+    cats = categorical({'1. PID Only', '2. EKF Only', '3. KF + PID', '4. EKF + PID'}, ...
+                       {'1. PID Only', '2. EKF Only', '3. KF + PID', '4. EKF + PID'});
     b = bar(cats, [rmse_vals', mae_vals', max_vals'], 'grouped');
     b(1).FaceColor = [0.20, 0.48, 0.82];
     b(2).FaceColor = [0.25, 0.72, 0.45];
     b(3).FaceColor = [0.92, 0.52, 0.20];
     grid on; box on;
-    ylabel('Sai so vi tri [m]', 'FontWeight', 'bold');
-    title('(a) So sanh dinh luong RMSE, MAE va Max Error', 'FontWeight', 'bold');
+    ylabel('Position Error [m]', 'FontWeight', 'bold');
+    title('(a) Quantitative Comparison of RMSE, MAE, and Max Error', 'FontWeight', 'bold');
     legend({'RMSE_p [m]', 'MAE_p [m]', 'Max_p [m]'}, 'Location', 'northeast');
     
     nexttile;
@@ -800,9 +800,9 @@ function plot_all_results(simParams, ref, results, models, modelNames, lineRes, 
             'Color', colors{m}, 'LineWidth', 2.0, 'MarkerFaceColor', colors{m}, ...
             'DisplayName', modelNames{m});
     end
-    xlabel('Cuong do nhieu & truot banh [% so voi kich ban chuan]', 'FontWeight', 'bold');
-    ylabel('Sai so bam trung binh phuong RMSE_p [m]', 'FontWeight', 'bold');
-    title('(b) Phan tich do nhay (Sensitivity) khi muc do nhieu tang', 'FontWeight', 'bold');
+    xlabel('Noise & Wheel Slip Intensity [% of nominal scenario]', 'FontWeight', 'bold');
+    ylabel('Root Mean Square Position Error RMSE_p [m]', 'FontWeight', 'bold');
+    title('(b) Sensitivity Analysis under Increasing Noise Intensity', 'FontWeight', 'bold');
     legend('Location', 'northwest', 'FontSize', 8.5);
     
     exportgraphics(fig5, fullfile(outputDir, 'fig5_robustness_bar_chart.png'), 'Resolution', 300);
@@ -812,32 +812,32 @@ function animate_robot_motion(simParams, ref, results, modelNames)
     t = simParams.t;
     N = length(t);
     
-    figAnim = figure('Name', 'Fig 6 - MO PHONG XE CHAY 2D (PID vs EKF vs KF+PID vs EKF+PID)', ...
+    figAnim = figure('Name', 'Fig 6 - LIVE 2D AGV ROBOT ANIMATION (PID vs EKF vs KF+PID vs EKF+PID)', ...
                      'NumberTitle', 'off', 'Color', 'w', 'Position', [190, 65, 980, 640], 'Visible', 'on');
     figure(figAnim);
     
     ax = axes('Parent', figAnim, 'Position', [0.08, 0.16, 0.88, 0.76]);
     hold(ax, 'on'); grid(ax, 'on'); box(ax, 'on');
     axis(ax, 'equal'); xlim(ax, [-4.4, 4.4]); ylim(ax, [-2.9, 2.9]);
-    xlabel(ax, 'Toa do X [m]', 'FontWeight', 'bold');
-    ylabel(ax, 'Toa do Y [m]', 'FontWeight', 'bold');
+    xlabel(ax, 'X Coordinate [m]', 'FontWeight', 'bold');
+    ylabel(ax, 'Y Coordinate [m]', 'FontWeight', 'bold');
     
     idx_slip1 = (t >= 9.0) & (t <= 15.0);
     idx_slip2 = (t >= 25.0) & (t <= 31.0);
     plot(ax, ref.x(idx_slip1), ref.y(idx_slip1), '-', 'Color', [1.0, 0.86, 0.45], 'LineWidth', 16, ...
-        'DisplayName', 'Vung san tron truot #1 & #2 (Wheel Slip)');
+        'DisplayName', 'Slippery Floor Zones #1 & #2 (Wheel Slip)');
     plot(ax, ref.x(idx_slip2), ref.y(idx_slip2), '-', 'Color', [1.0, 0.86, 0.45], 'LineWidth', 16, ...
         'HandleVisibility', 'off');
-    plot(ax, ref.x, ref.y, 'k:', 'LineWidth', 2.0, 'DisplayName', 'Quy dao tham chieu (Reference)');
+    plot(ax, ref.x, ref.y, 'k:', 'LineWidth', 2.0, 'DisplayName', 'Reference Trajectory');
     
     resPID = results.PID_Raw;
     resKF  = results.KF_PID;
     resEKF = results.EKF_PID;
     
-    hTrailPID = plot(ax, nan, nan, 'r--', 'LineWidth', 1.4, 'DisplayName', ['Xe Do: ', modelNames{1}]);
-    hTrailKF  = plot(ax, nan, nan, 'b-.', 'LineWidth', 1.6, 'DisplayName', ['Xe Xanh Duong: ', modelNames{3}]);
-    hTrailEKF = plot(ax, nan, nan, 'g-',  'LineWidth', 2.4, 'DisplayName', ['Xe Xanh La: ', modelNames{4}]);
-    hBotRef   = plot(ax, ref.x(1), ref.y(1), 'kp', 'MarkerSize', 13, 'MarkerFaceColor', 'y', 'DisplayName', 'Muc tieu (Target)');
+    hTrailPID = plot(ax, nan, nan, 'r--', 'LineWidth', 1.4, 'DisplayName', ['Red Robot: ', modelNames{1}]);
+    hTrailKF  = plot(ax, nan, nan, 'b-.', 'LineWidth', 1.6, 'DisplayName', ['Blue Robot: ', modelNames{3}]);
+    hTrailEKF = plot(ax, nan, nan, 'g-',  'LineWidth', 2.4, 'DisplayName', ['Green Robot: ', modelNames{4}]);
+    hBotRef   = plot(ax, ref.x(1), ref.y(1), 'kp', 'MarkerSize', 13, 'MarkerFaceColor', 'y', 'DisplayName', 'Target');
     
     carShapeX = [-0.20,  0.12, 0.26, 0.12, -0.20];
     carShapeY = [-0.13, -0.13, 0.00, 0.13,  0.13];
@@ -846,11 +846,11 @@ function animate_robot_motion(simParams, ref, results, modelNames)
     hCarKF  = patch(ax, nan, nan, [0.18, 0.50, 0.86], 'EdgeColor', 'k', 'LineWidth', 1.1, 'FaceAlpha', 0.75, 'HandleVisibility', 'off');
     hCarEKF = patch(ax, nan, nan, [0.10, 0.72, 0.35], 'EdgeColor', 'k', 'LineWidth', 1.4, 'FaceAlpha', 0.92, 'HandleVisibility', 'off');
     
-    hTitle = title(ax, 'Mo phong Chuyen dong Xe Robot AGV | t = 0.00 s', 'FontSize', 11.5, 'FontWeight', 'bold');
+    hTitle = title(ax, '2D AGV Robot Motion Simulation | t = 0.00 s', 'FontSize', 11.5, 'FontWeight', 'bold');
     legend(ax, 'Location', 'southoutside', 'NumColumns', 2, 'FontSize', 9);
     
     uicontrol('Parent', figAnim, 'Style', 'pushbutton', ...
-              'String', 'Chay lai Mo phong Xe (Replay)', ...
+              'String', 'Replay Animation', ...
               'FontSize', 10, 'FontWeight', 'bold', ...
               'BackgroundColor', [0.15, 0.55, 0.30], 'ForegroundColor', 'w', ...
               'Units', 'normalized', 'Position', [0.74, 0.02, 0.22, 0.06], ...
@@ -881,13 +881,13 @@ function animate_robot_motion(simParams, ref, results, modelNames)
             set(hCarEKF, 'XData', resEKF.x_true(1,k) + carShapeX*cos(th4) - carShapeY*sin(th4), ...
                          'YData', resEKF.x_true(2,k) + carShapeX*sin(th4) + carShapeY*cos(th4));
             
-            status_str = 'Binh thuong';
+            status_str = 'Normal';
             if any(abs(t(k) - [7, 16, 24, 33]) < 0.4)
-                status_str = 'NHIEU GAI DOT BIEN CAM BIEN (OUTLIER SPIKE)!';
+                status_str = 'SENSOR OUTLIER SPIKE!';
             elseif (t(k) >= 9.0 && t(k) <= 15.0) || (t(k) >= 25.0 && t(k) <= 31.0)
-                status_str = 'DANG QUA VUNG SAN TRON TRUOT (WHEEL SLIP)!';
+                status_str = 'CROSSING SLIPPERY FLOOR ZONE (WHEEL SLIP)!';
             end
-            set(hTitle, 'String', sprintf('t = %.2f / %.1fs | %s | Sai so: PID=%.2fm, KF+PID=%.2fm, EKF+PID=%.2fm', ...
+            set(hTitle, 'String', sprintf('t = %.2f / %.1fs | %s | Error: PID=%.2fm, KF+PID=%.2fm, EKF+PID=%.2fm', ...
                 t(k), t(end), status_str, resPID.pos_err(k), resKF.pos_err(k), resEKF.pos_err(k)));
             drawnow;
             pause(0.02);

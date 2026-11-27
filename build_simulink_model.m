@@ -22,21 +22,21 @@ if exist(slxPath, 'file')
     delete(slxPath);
 end
 
-fprintf(' -> Dang khoi tao mo hinh Simulink [%s.slx] (Kien truc EKF + PID)...\n', modelName);
+fprintf(' -> Initializing Simulink model [%s.slx] (EKF + PID architecture)...\n', modelName);
 new_system(modelName);
 load_system(modelName);
 
-% Gan StopFcn de moi khi bam nut RUN tren Simulink, do thi ket qua tu dong bat len!
+% Attach StopFcn so clicking RUN in Simulink automatically pops up the verification figure!
 stopCallbackCode = [ ...
     'if exist(''yout'',''var''), ', ...
     'q_s = yout(:,1:3); q_r = yout(:,4:8); err_s = hypot(q_r(:,1)-q_s(:,1), q_r(:,2)-q_s(:,2)); ', ...
-    'f_s = findobj(''Type'',''figure'',''Name'',''Ket qua Chay Simulink (EKF + PID)''); ', ...
-    'if isempty(f_s), f_s = figure(''Name'',''Ket qua Chay Simulink (EKF + PID)'',''NumberTitle'',''off'',''Color'',''w'',''Position'',[180 100 940 420]); else, figure(f_s); clf(f_s); end; ', ...
+    'f_s = findobj(''Type'',''figure'',''Name'',''Simulink Simulation Results (EKF + PID)''); ', ...
+    'if isempty(f_s), f_s = figure(''Name'',''Simulink Simulation Results (EKF + PID)'',''NumberTitle'',''off'',''Color'',''w'',''Position'',[180 100 940 420]); else, figure(f_s); clf(f_s); end; ', ...
     'subplot(1,2,1); plot(q_r(:,1),q_r(:,2),''k:'',''LineWidth'',2); hold on; grid on; ', ...
     'plot(q_s(:,1),q_s(:,2),''g-'',''LineWidth'',2); plot(q_s(1,1),q_s(1,2),''ro'',''MarkerFaceColor'',''r''); ', ...
-    'axis equal; xlim([-4.2 4.2]); ylim([-2.7 2.7]); xlabel(''X [m]''); ylabel(''Y [m]''); title(''(a) Quy dao XY Robot chay tren Simulink (EKF + PID)''); legend(''Tham chieu'',''Thuc te (EKF + PID)'',''Xuat phat'',''Location'',''southoutside''); ', ...
+    'axis equal; xlim([-4.2 4.2]); ylim([-2.7 2.7]); xlabel(''X [m]''); ylabel(''Y [m]''); title(''(a) Simulink XY Trajectory (EKF + PID)''); legend(''Reference'',''Actual (EKF + PID)'',''Initial Offset'',''Location'',''southoutside''); ', ...
     'subplot(1,2,2); plot(tout, err_s, ''b-'', ''LineWidth'', 1.6); grid on; xlim([0 40]); ylim([0 0.72]); ', ...
-    'xlabel(''Thoi gian t [s]''); ylabel(''Sai so ||e_p|| [m]''); title(sprintf(''(b) Sai so bam vi tri (RMSE = %.4f m)'', rms(err_s(tout>=3)))); ', ...
+    'xlabel(''Time t [s]''); ylabel(''Error ||e_p|| [m]''); title(sprintf(''(b) Position Tracking Error (RMSE = %.4f m)'', rms(err_s(tout>=3)))); ', ...
     'end; open_system(''sl_robust_mobile_robot/Pose_Scope'');' ...
 ];
 
@@ -223,51 +223,51 @@ add_line(modelName, 'Noisy_Sensor_Sum/1', 'EKF_State_Estimator/1', 'autorouting'
 add_line(modelName, 'EKF_State_Estimator/1', 'Ctrl_Input_Mux/2', 'autorouting', 'on');
 
 save_system(modelName, slxPath);
-fprintf(' -> Da luu mo hinh Simulink thanh cong: %s\n', slxPath);
+fprintf(' -> Saved Simulink model successfully: %s\n', slxPath);
 
 try
     print(['-s', modelName], '-dpng', '-r300', fullfile(outputDir, 'fig6_simulink_diagram.png'));
-    fprintf(' -> Da xuat anh so do khoi Simulink: fig6_simulink_diagram.png\n');
+    fprintf(' -> Exported Simulink block diagram: fig6_simulink_diagram.png\n');
 catch ME
-    fprintf(' [!] Luu y khi xuat anh Simulink: %s\n', ME.message);
+    fprintf(' [!] Note when exporting Simulink diagram: %s\n', ME.message);
 end
 
-fprintf(' -> Dang chay kiem chung sim("%s")...\n', modelName);
+fprintf(' -> Running Simulink verification sim("%s")...\n', modelName);
 simOut = sim(modelName);
 q_sim  = simOut.yout(:, 1:3);
 q_ref  = simOut.yout(:, 4:8);
 t_sim  = simOut.tout;
 err_sim = hypot(q_ref(:,1) - q_sim(:,1), q_ref(:,2) - q_sim(:,2));
-fprintf(' -> Kiem chung Simulink (EKF + PID) thanh cong! Sai so RMSE tren Simulink = %.4f m\n', rms(err_sim(t_sim >= 3.0)));
+fprintf(' -> Simulink verification (EKF + PID) succeeded! Simulink RMSE = %.4f m\n', rms(err_sim(t_sim >= 3.0)));
 
-figSim = figure('Name', 'Fig 7: Ket qua kiem chung EKF + PID truc tiep tren Simulink', 'NumberTitle', 'off', ...
+figSim = figure('Name', 'Fig 7: Direct Simulink Verification Results (EKF + PID)', 'NumberTitle', 'off', ...
                 'Color', 'w', 'Position', [160, 120, 950, 420], 'Visible', 'on');
 tiledlayout(1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 nexttile;
 hold on; grid on; box on;
-plot(q_ref(:,1), q_ref(:,2), 'k:', 'LineWidth', 2.0, 'DisplayName', 'Quy dao tham chieu (Simulink)');
-plot(q_sim(:,1), q_sim(:,2), 'g-', 'LineWidth', 2.0, 'DisplayName', 'Quy dao thuc te (EKF + PID - Simulink)');
-plot(q_sim(1,1), q_sim(1,2), 'ro', 'MarkerSize', 8, 'MarkerFaceColor', 'r', 'DisplayName', 'Vi tri xuat phat lech');
-xlabel('Toa do X [m]', 'FontWeight', 'bold');
-ylabel('Toa do Y [m]', 'FontWeight', 'bold');
-title('(a) Quy dao XY chay truc tiep tren Simulink (EKF + PID)', 'FontWeight', 'bold');
+plot(q_ref(:,1), q_ref(:,2), 'k:', 'LineWidth', 2.0, 'DisplayName', 'Reference Trajectory (Simulink)');
+plot(q_sim(:,1), q_sim(:,2), 'g-', 'LineWidth', 2.0, 'DisplayName', 'Actual Trajectory (EKF + PID - Simulink)');
+plot(q_sim(1,1), q_sim(1,2), 'ro', 'MarkerSize', 8, 'MarkerFaceColor', 'r', 'DisplayName', 'Initial Offset Position');
+xlabel('X Coordinate [m]', 'FontWeight', 'bold');
+ylabel('Y Coordinate [m]', 'FontWeight', 'bold');
+title('(a) XY Trajectory Executed Directly in Simulink (EKF + PID)', 'FontWeight', 'bold');
 legend('Location', 'southoutside');
 axis equal; xlim([-4.2, 4.2]); ylim([-2.7, 2.7]);
 
 nexttile;
 hold on; grid on; box on;
-plot(t_sim, err_sim, 'b-', 'LineWidth', 1.8, 'DisplayName', '||e_p(t)|| tren Simulink (EKF + PID)');
+plot(t_sim, err_sim, 'b-', 'LineWidth', 1.8, 'DisplayName', '||e_p(t)|| in Simulink (EKF + PID)');
 yline(rms(err_sim(t_sim >= 3.0)), 'r--', sprintf('RMSE (t >= 3s) = %.4f m', rms(err_sim(t_sim >= 3.0))), ...
     'LineWidth', 1.5, 'LabelHorizontalAlignment', 'right', 'HandleVisibility', 'off');
-xlabel('Thoi gian t [s]', 'FontWeight', 'bold');
-ylabel('Sai so khoang cach Euclid ||e_p|| [m]', 'FontWeight', 'bold');
-title('(b) Dap ung sai so bam vi tri tren Simulink (EKF + PID)', 'FontWeight', 'bold');
+xlabel('Time t [s]', 'FontWeight', 'bold');
+ylabel('Euclidean Position Error ||e_p|| [m]', 'FontWeight', 'bold');
+title('(b) Position Tracking Error Response in Simulink (EKF + PID)', 'FontWeight', 'bold');
 legend('Location', 'northeast');
 xlim([0, 40]); ylim([0, 0.72]);
 
 exportgraphics(figSim, fullfile(outputDir, 'fig7_simulink_verification.png'), 'Resolution', 300);
-fprintf(' -> Da xuat do thi kiem chung Simulink: fig7_simulink_verification.png\n');
+fprintf(' -> Exported Simulink verification figure: fig7_simulink_verification.png\n');
 
 if feature('ShowFigureWindows')
     open_system(modelName);
